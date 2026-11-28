@@ -415,8 +415,8 @@ def viber_list_lines(rows):
     for q in range(1, 7):
         sl = rows.get(f"{q}.2")
         if sl:                            # черг без даних не виводимо
-            out += [vb(f"{q} черга:"),
-                    f"{V_ICON_OFF} " + ", ".join(span(a, b) for a, b in sl), V_SPACER]
+            # значок і «N черга:» в одному рядку, інтервали – у стовпчик
+            out += [f"{V_ICON_OFF} " + vb(f"{q} черга:")] + [span(a, b) for a, b in sl] + [V_SPACER]
     return out
 
 
