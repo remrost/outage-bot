@@ -57,6 +57,9 @@ FOOTER = [
     '✅ <a href="https://t.me/Chyhyryn_bot">Повідомити новину</a>',
 ]
 
+SOURCE_TEXT = "Джерело: АТ «Черкасиобленерго»"
+TG_SOURCE = True        # у Telegram джерело стоїть перед #Графіки_Чигирин (False – прибрати)
+
 # ---- оформлення для Viber (Telegram-повідомлення не змінюються) ----
 V_ICON_FULL = "💡"      # заголовок графіка
 V_ICON_UPDATE = "🔄"    # заголовок змін до графіка
@@ -380,6 +383,8 @@ def build_full(item, date, rows):
     parts = [head, INV] + list_lines(rows)
     if SHOW_SOURCE:
         parts += src_lines(item["url"]) + [INV]
+    if TG_SOURCE:
+        parts += [SOURCE_TEXT]
     return "\n".join(parts + FOOTER)
 
 
@@ -402,6 +407,8 @@ def build_update(item, date, old, new, now=None):
     parts = [head, INV] + list_lines(new) + [sub, INV, body, INV]
     if SHOW_SOURCE:
         parts += src_lines(item["url"]) + [INV]
+    if TG_SOURCE:
+        parts += [SOURCE_TEXT]
     return "\n".join(parts + FOOTER)
 
 
@@ -422,12 +429,12 @@ def viber_list_lines(rows):
 
 def build_viber_full(date, rows):
     head = f"{V_ICON_FULL} " + vb(f"Графік на {date}")
-    return "\n".join([head, V_SPACER] + viber_list_lines(rows)).rstrip()
+    return "\n".join([head, V_SPACER] + viber_list_lines(rows)).rstrip() + "\n\n" + SOURCE_TEXT
 
 
 def build_viber_update(date, rows):
     head = f"{V_ICON_UPDATE} " + vb(f"Зміни до графіка на {date}")
-    return "\n".join([head, V_SPACER] + viber_list_lines(rows)).rstrip()
+    return "\n".join([head, V_SPACER] + viber_list_lines(rows)).rstrip() + "\n\n" + SOURCE_TEXT
 
 
 # ---------------- Viber ----------------
