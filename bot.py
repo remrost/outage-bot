@@ -200,7 +200,7 @@ def parse_rows(url):
     """({'1.2': [[960, 1080], ...], ...}, ok, час публікації) зі сторінки новини"""
     text = get_soup(url).get_text("\n")
     rows, ok = parse_text_checked(text)
-    return rows, ok, parse_published(text)
+    return rows, ok, parse_published(text), text
 
 
 GLUE_RE = re.compile(r"(?<![\d.])(\d)\s+(\d)\s*:\s*(\d{2})")
@@ -532,15 +532,23 @@ def process(st, p, now):
     """Один пост (із сайту або Telegram): опублікувати повний графік чи зміни."""
     date, rows, when = p["date"], p["rows"], p["time"]
     lag = max(0, int((now - when).total_seconds() // 60))
+    base = st["schedules"].get(date)
+    if base and p["ok"] and 0 < len(rows) < MIN_ROWS and p["src"] == "telegram":
+        # Часткове оновлення (лише змінені підчерги): накладаємо на збережений графік
+        rows = {**base, **rows}
+        p["rows"] = rows
+        log(f"[telegram] часткове оновлення на {date}: злито зі збереженим графіком")
     tag = f"[{p['src']}] {p['title']} ({date}), пост від {when.astimezone(TZ):%d.%m %H:%M}, виявлено через {lag} хв"
     if len(rows) < MIN_ROWS or not p["ok"]:
-        if p["src"] == "site" and not SEED:       # формат змінився: не мовчимо
+        if p["src"] == "site" and not SEED and date not in st["schedules"]:
+            # формат змінився й Telegram цю дату не покрив: не мовчимо
             send(f"⚡ <b>{html.escape(p['title'])}</b>\n"
                  f"Не вдалося автоматично розібрати графік.\n"
                  f'<a href="{p["url"]}">Відкрити</a>')
             log(tag + " -> не розібрано, надіслано попередження")
         else:
-            log(tag + " -> не розібрано, пропущено (сайт покриє)")
+            log(tag + " -> не розібрано, пропущено (дату вже покрито або сайт покриє)")
+        log(f"   рядків: {len(rows)}, ok={p['ok']}, фрагмент: {p.get('raw', '')[:300]!r}")
         return
     h = digest(rows)
     versions = st["versions"].setdefault(date, [])
@@ -590,6 +598,10 @@ def viber_test():
             log("Viber: тестовий пост опубліковано")
 
 
+def p_bad(p):
+    return p["src"] == "site" and (len(p["rows"]) < MIN_ROWS or not p["ok"])
+
+
 def main():
     if VIBER_TEST:
         return viber_test()
@@ -607,11 +619,12 @@ def main():
         for item in reversed(fetch_list()):
             if item["url"] in seen:
                 continue
-            rows, ok, when = parse_rows(item["url"])
+            rows, ok, when, raw = parse_rows(item["url"])
             posts.append({"src": "site", "key": item["url"], "url": item["url"],
                           "title": item["title"],
                           "date": DATE_RE.search(item["title"]).group(1).lower(),
-                          "rows": rows, "ok": ok, "time": when or now})
+                          "rows": rows, "ok": ok, "time": when or now,
+                          "raw": " ".join(first_list(normalize(raw)).split())})
         ok_sources += 1
     except Exception as e:
         log(f"[сайт] недоступний: {e!r}")
@@ -640,7 +653,8 @@ def main():
     if ok_sources == 0:
         raise SystemExit("Жодне з джерел не відповіло")
 
-    posts.sort(key=lambda x: x["time"])           # від старих до нових
+    # від старих до нових; нерозібрані пости сайту — в кінець, щоб Telegram встиг покрити дату
+    posts.sort(key=lambda x: (p_bad(x), x["time"]))
     for p in posts:
         process(st, p, now)
         seen.add(p["key"])
