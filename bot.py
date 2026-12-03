@@ -532,13 +532,6 @@ def process(st, p, now):
     """Один пост (із сайту або Telegram): опублікувати повний графік чи зміни."""
     date, rows, when = p["date"], p["rows"], p["time"]
     lag = max(0, int((now - when).total_seconds() // 60))
-    base = st["schedules"].get(date)
-    if base and p["ok"] and 0 < len(rows) < MIN_ROWS and p["src"] == "telegram":
-        # Часткове оновлення (лише змінені підчерги): накладаємо на збережений графік
-        rows = {**base, **rows}
-        p["rows"] = rows
-        log(f"[telegram] часткове оновлення на {date}: злито зі збереженим графіком")
-    tag = f"[{p['src']}] {p['title']} ({date}), пост від {when.astimezone(TZ):%d.%m %H:%M}, виявлено через {lag} хв"
     if len(rows) < MIN_ROWS or not p["ok"]:
         if p["src"] == "site" and not SEED and date not in st["schedules"]:
             # формат змінився й Telegram цю дату не покрив: не мовчимо
@@ -547,7 +540,7 @@ def process(st, p, now):
                  f'<a href="{p["url"]}">Відкрити</a>')
             log(tag + " -> не розібрано, надіслано попередження")
         else:
-            log(tag + " -> не розібрано, пропущено (дату вже покрито або сайт покриє)")
+            log(tag + " -> неповний/нерозібраний пост (часткове оновлення не застосовується), пропущено")
         log(f"   рядків: {len(rows)}, ok={p['ok']}, фрагмент: {p.get('raw', '')[:300]!r}")
         return
     h = digest(rows)
